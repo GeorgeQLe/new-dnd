@@ -28,10 +28,22 @@ it("useSingleFLIP animates from the position before the change", () => {
     useSingleFLIP({ elementRef: ref, dependency: x });
     return <div id="box" ref={ref} data-rect={`${x},0,10,10`} />;
   }
-  mount(<Box />);
+  const box = mount(<Box />).querySelector("#box")!;
   expect(animated()).toEqual([]);
+
+  // While the first animation is playing, the browser reports its visual
+  // position (x=0) even though the new layout position is x=100.
+  const cancel = vi.fn();
+  animate.mockImplementationOnce(function (this: Element, keyframes: unknown) {
+    this.setAttribute("data-rect", "0,0,10,10");
+    return { finished: new Promise(() => {}), cancel, id: this.id, keyframes };
+  });
   act(() => move(100));
   expect(animated()).toEqual([["box", "translate(-100px, 0px)"]]);
+  box.setAttribute("data-rect", "100,0,10,10");
+  act(() => move(140));
+  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(animated()[1]).toEqual(["box", "translate(-40px, 0px)"]);
 });
 
 it("useFLIPAnimation uses itemSelector and accepts any id", () => {
