@@ -78,7 +78,7 @@ export function cancelUpdate(callback: () => void): void {
  * Debounces a function to prevent excessive calls
  * Useful for mouse move events and other high-frequency events
  */
-export function debounce<T extends (...args: any[]) => void>(
+export function debounce<T extends (...args: never[]) => void>(
   func: T,
   delay: number
 ): T & { cancel: () => void } {
@@ -105,7 +105,7 @@ export function debounce<T extends (...args: any[]) => void>(
  * Throttles a function to limit the rate of calls
  * Useful for scroll events and other high-frequency events
  */
-export function throttle<T extends (...args: any[]) => void>(
+export function throttle<T extends (...args: never[]) => void>(
   func: T,
   delay: number
 ): T & { cancel: () => void } {

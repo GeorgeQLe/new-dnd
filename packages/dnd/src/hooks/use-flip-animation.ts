@@ -17,8 +17,17 @@ interface UseFLIPAnimationConfig<T extends { id: UniqueId }> {
   duration?: number;
   /** CSS easing function */
   easing?: string;
-  /** Selector for finding item elements (default: [data-dnd-id]) */
+  /** Selector for item elements; each must have data-dnd-id set to its item's id (default: [data-dnd-id]) */
   itemSelector?: string;
+}
+
+function findItemElements(container: HTMLElement, selector: string): Map<string, HTMLElement> {
+  const elements = new Map<string, HTMLElement>();
+  container.querySelectorAll<HTMLElement>(selector).forEach((element) => {
+    const id = element.getAttribute("data-dnd-id");
+    if (id !== null && !elements.has(id)) elements.set(id, element);
+  });
+  return elements;
 }
 
 interface UseFLIPAnimationReturn {
@@ -51,17 +60,16 @@ export function useFLIPAnimation<T extends { id: UniqueId }>({
     if (!container) return;
 
     previousPositions.current.clear();
+    const elements = findItemElements(container, itemSelector);
 
     items.forEach((item) => {
-      const element = container.querySelector(
-        `[data-dnd-id="${item.id}"]`
-      ) as HTMLElement | null;
+      const element = elements.get(item.id);
 
       if (element) {
         previousPositions.current.set(item.id, getRect(element));
       }
     });
-  }, [items, containerRef]);
+  }, [items, containerRef, itemSelector]);
 
   /**
    * Animate items from their previous positions to current
@@ -76,11 +84,10 @@ export function useFLIPAnimation<T extends { id: UniqueId }>({
     animationsRef.current = [];
 
     const animations: Animation[] = [];
+    const elements = findItemElements(container, itemSelector);
 
     items.forEach((item) => {
-      const element = container.querySelector(
-        `[data-dnd-id="${item.id}"]`
-      ) as HTMLElement | null;
+      const element = elements.get(item.id);
       const previousRect = previousPositions.current.get(item.id);
 
       if (element && previousRect) {
@@ -125,7 +132,7 @@ export function useFLIPAnimation<T extends { id: UniqueId }>({
     } else {
       previousPositions.current.clear();
     }
-  }, [items, containerRef, duration, easing]);
+  }, [items, containerRef, itemSelector, duration, easing]);
 
   // Cleanup on unmount
   React.useEffect(() => {

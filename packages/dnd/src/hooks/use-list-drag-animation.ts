@@ -404,7 +404,7 @@ export function useListDragAnimation({
         timerRef.current = null;
       }
     };
-  }, [rawResult, hoverDelay, enabled]); // Note: stableResult intentionally excluded to avoid loops
+  }, [rawResult, hoverDelay, enabled, stableResult.ghostVisible, stableResult.ghostSlot]);
 
   // Cleanup timer on unmount
   React.useEffect(() => {
