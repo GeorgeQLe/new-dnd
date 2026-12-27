@@ -17,7 +17,8 @@ Usable for pointer-driven boards, with these limits:
 npm install kanban-dnd
 ```
 
-React 18 or later is required.
+React 18 or later is required. The quick start sets `data-dnd-id` explicitly
+for kanban-dnd 1.0.0 on npm. The source version also supplies it through `attributes`.
 
 ## Features
 
@@ -108,6 +109,7 @@ function Card({ card, index, listId }: { card: CardData; index: number; listId: 
       ref={setNodeRef}
       {...attributes}
       {...listeners}
+      data-dnd-id={card.id}
       style={{ ...style, padding: 12, margin: 8, background: 'white', touchAction: 'none' }}
     >
       {card.title}
@@ -119,7 +121,7 @@ function Card({ card, index, listId }: { card: CardData; index: number; listId: 
 How the parts work together:
 
 - Every list needs `useDroppable`, and every card needs `useSortable` with `containerId` set to its list id. Without a droppable list, `onDragEnd` gets no position.
-- Spread `attributes` on the same element as `setNodeRef`. It includes `data-dnd-id`, which the library uses to find cards.
+- Spread `attributes` on the same element as `setNodeRef` and keep `data-dnd-id` there so drop positions work in 1.0.0 too.
 - For cards, `position.index` is the index after the dragged card has been removed, so it can be passed directly to `reorder` and `moveBetweenLists`.
 - `position` is `null` when the item was dropped where nothing accepts it.
 - `item.data` holds `listId` and `index`. Look up your own data by `item.id`.

@@ -18,6 +18,10 @@ afterEach(() => {
 });
 
 describe("README", () => {
+  it("includes the card ID even with the published 1.0.0 attributes", () => {
+    expect(read("../examples/quick-start.tsx")).toContain("data-dnd-id={card.id}");
+  });
+
   it("shows the example files as they are", () => {
     const readme = read("../README.md");
     expect(readme).toContain(read("../examples/quick-start.tsx"));

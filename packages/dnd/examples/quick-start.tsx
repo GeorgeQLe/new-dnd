@@ -74,6 +74,7 @@ function Card({ card, index, listId }: { card: CardData; index: number; listId: 
       ref={setNodeRef}
       {...attributes}
       {...listeners}
+      data-dnd-id={card.id}
       style={{ ...style, padding: 12, margin: 8, background: 'white', touchAction: 'none' }}
     >
       {card.title}
