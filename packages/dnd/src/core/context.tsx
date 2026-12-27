@@ -367,7 +367,7 @@ export function DndProvider({
       pendingTimeoutRef.current = timeoutId;
       dispatch({ type: "START_PENDING", item, origin, timeoutId });
     },
-    [dispatch, store]
+    [dispatch]
   );
 
   const startDrag = React.useCallback(() => {
