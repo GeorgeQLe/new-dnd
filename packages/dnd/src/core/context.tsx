@@ -171,7 +171,48 @@ interface DndProviderProps extends DndCallbacks {
 // ============================================================
 // Context Creation
 // ============================================================
-const DndContext = React.createContext<DndContextValue | null>(null);
+type DndActions = Omit<DndContextValue, "state" | "overlayContent">;
+
+const IDLE_STATE: DragState = { status: "idle" };
+
+/**
+ * Drag state lives outside React state so a pointer move only re-renders the
+ * components whose selected slice changed, not every context consumer.
+ */
+interface DndStore {
+  getState: () => DragState;
+  dispatch: (action: DndAction) => void;
+  subscribe: (listener: () => void) => () => void;
+}
+
+function createDndStore(): DndStore {
+  let state: DragState = IDLE_STATE;
+  const listeners = new Set<() => void>();
+  return {
+    getState: () => state,
+    dispatch: (action) => {
+      const next = dndReducer(state, action);
+      if (next === state) return;
+      state = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+interface DndInternals {
+  store: DndStore;
+  actions: DndActions;
+}
+
+// Never changes identity while the provider callbacks are stable
+const DndInternalsContext = React.createContext<DndInternals | null>(null);
+const OverlayContentContext = React.createContext<React.ReactNode>(null);
 
 export function DndProvider({
   children,
@@ -181,7 +222,8 @@ export function DndProvider({
   onDragEnd,
   onDragCancel,
 }: DndProviderProps) {
-  const [state, dispatch] = React.useReducer(dndReducer, { status: "idle" });
+  const [store] = React.useState(createDndStore);
+  const { dispatch } = store;
   const [overlayContent, setOverlayContent] = React.useState<React.ReactNode>(null);
 
   // Registrations stored in refs to avoid re-renders
@@ -201,11 +243,12 @@ export function DndProvider({
   // Track pending activation timeout for cleanup
   const pendingTimeoutRef = React.useRef<number | null>(null);
 
-  // Track current state for callbacks to avoid stale closures
-  const stateRef = React.useRef(state);
-  React.useEffect(() => {
-    stateRef.current = state;
-  }, [state]);
+  // Consumer callbacks are usually inline functions; read them through a ref so
+  // the actions below stay stable across provider renders
+  const callbacks = React.useRef<DndCallbacks>({});
+  React.useLayoutEffect(() => {
+    callbacks.current = { onDragStart, onDragMove, onDragOver, onDragEnd, onDragCancel };
+  });
 
   // ============================================================
   // Registration Functions
@@ -224,7 +267,6 @@ export function DndProvider({
   const registerDroppable = React.useCallback(
     (reg: DroppableRegistration) => {
       droppables.current.set(reg.id, reg);
-      droppableRects.current.set(reg.id, getRect(reg.element));
     },
     []
   );
@@ -249,8 +291,7 @@ export function DndProvider({
 
   const getDropTargetAtPoint = React.useCallback(
     (point: Coordinates): DropTarget | null => {
-      // Use stateRef to avoid stale closure
-      const currentState = stateRef.current;
+      const currentState = store.getState();
       const activeItem =
         currentState.status === "dragging" || currentState.status === "pending"
           ? currentState.item
@@ -258,12 +299,16 @@ export function DndProvider({
 
       if (!activeItem) return null;
 
-      // Pass cached rects to avoid layout thrashing
-      const result = closestCenter(point, droppables.current, droppableRects.current, activeItem.type);
-      
-      return result;
+      // Measure only the containers that can be targets. Lists change size while
+      // ghost zones open, so registration-time rects would be stale.
+      droppables.current.forEach((droppable, id) => {
+        if (droppable.disabled || String(id).startsWith("sortable-")) return;
+        if (!droppable.accepts.includes(activeItem.type)) return;
+        droppableRects.current.set(id, getRect(droppable.element));
+      });
+      return closestCenter(point, droppables.current, droppableRects.current, activeItem.type);
     },
-    []
+    [store]
   );
 
   const getInsertPosition = React.useCallback(
@@ -276,8 +321,7 @@ export function DndProvider({
         ? droppable.getSortableItems()
         : Array.from(droppable.element.querySelectorAll("[data-dnd-id]")) as HTMLElement[];
 
-      // Use stateRef to avoid stale closure
-      const currentState = stateRef.current;
+      const currentState = store.getState();
       const activeItem = currentState.status === "dragging" ? currentState.item : null;
 
       let result: InsertPosition | null;
@@ -301,7 +345,7 @@ export function DndProvider({
 
       return result;
     },
-    []
+    [store]
   );
 
   // ============================================================
@@ -316,29 +360,32 @@ export function DndProvider({
 
       const timeoutId = window.setTimeout(() => {
         dispatch({ type: "START_DRAG" });
-        onDragStart?.(item);
+        callbacks.current.onDragStart?.(item);
         pendingTimeoutRef.current = null;
       }, ACTIVATION_DELAY);
 
       pendingTimeoutRef.current = timeoutId;
       dispatch({ type: "START_PENDING", item, origin, timeoutId });
     },
-    [onDragStart]
+    [dispatch, store]
   );
 
   const startDrag = React.useCallback(() => {
-    // Use stateRef to avoid stale closure when called from event handlers
-    const currentState = stateRef.current;
+    const currentState = store.getState();
+    // The delay timer must not fire onDragStart a second time
+    if (pendingTimeoutRef.current !== null) {
+      window.clearTimeout(pendingTimeoutRef.current);
+      pendingTimeoutRef.current = null;
+    }
     dispatch({ type: "START_DRAG" });
     if (currentState.status === "pending") {
-      onDragStart?.(currentState.item);
+      callbacks.current.onDragStart?.(currentState.item);
     }
-  }, [onDragStart]);
+  }, [dispatch, store]);
 
   const updateDrag = React.useCallback(
     (coordinates: Coordinates) => {
-      // Use ref to get current state, avoiding stale closure during rapid updates
-      const currentState = stateRef.current;
+      const currentState = store.getState();
       if (currentState.status !== "dragging") return;
 
       const over = getDropTargetAtPoint(coordinates);
@@ -348,7 +395,7 @@ export function DndProvider({
 
       dispatch({ type: "UPDATE_DRAG", coordinates, over, insertPosition });
 
-      onDragMove?.(currentState.item, coordinates, over);
+      callbacks.current.onDragMove?.(currentState.item, coordinates, over);
 
       // Check if over target changed
       const overChanged =
@@ -356,11 +403,11 @@ export function DndProvider({
         insertPosition?.index !== currentState.insertPosition?.index;
 
       if (overChanged) {
-        onDragOver?.(currentState.item, over, insertPosition);
+        callbacks.current.onDragOver?.(currentState.item, over, insertPosition);
         previousOver.current = over;
       }
     },
-    [getDropTargetAtPoint, getInsertPosition, onDragMove, onDragOver]
+    [dispatch, store, getDropTargetAtPoint, getInsertPosition]
   );
 
   const setGhostIndicator = React.useCallback(
@@ -371,7 +418,7 @@ export function DndProvider({
         insertionIndex: insertionIndex ?? null
       });
     },
-    []
+    [dispatch]
   );
 
   const setListGhostIndicator = React.useCallback(
@@ -382,16 +429,15 @@ export function DndProvider({
         insertionIndex: insertionIndex ?? null
       });
     },
-    []
+    [dispatch]
   );
 
   const endDrag = React.useCallback(() => {
-    // Use stateRef to avoid stale closure when called from event handlers
-    const currentState = stateRef.current;
+    const currentState = store.getState();
     if (currentState.status !== "dragging") return;
 
     dispatch({ type: "END_DRAG" });
-    onDragEnd?.(currentState.item, currentState.over, currentState.insertPosition);
+    callbacks.current.onDragEnd?.(currentState.item, currentState.over, currentState.insertPosition);
 
     // Reset after a frame to allow ending state to be read
     requestAnimationFrame(() => {
@@ -399,19 +445,18 @@ export function DndProvider({
       setOverlayContent(null);
       previousOver.current = null;
     });
-  }, [onDragEnd]);
+  }, [dispatch, store]);
 
   const cancelDrag = React.useCallback(() => {
-    // Use stateRef to avoid stale closure when called from event handlers
-    const currentState = stateRef.current;
+    const currentState = store.getState();
     if (currentState.status !== "idle" && currentState.status !== "ending") {
       const item = currentState.item;
       dispatch({ type: "CANCEL_DRAG" });
-      onDragCancel?.(item);
+      callbacks.current.onDragCancel?.(item);
       setOverlayContent(null);
       previousOver.current = null;
     }
-  }, [onDragCancel]);
+  }, [dispatch, store]);
 
   // ============================================================
   // Cleanup pending timeout on unmount
@@ -425,64 +470,32 @@ export function DndProvider({
   }, []);
 
   // ============================================================
-  // Refresh droppable rects on scroll/resize
-  // ============================================================
-  React.useEffect(() => {
-    const refreshRects = () => {
-      droppables.current.forEach((droppable, id) => {
-        droppableRects.current.set(id, getRect(droppable.element));
-      });
-    };
-
-    // Throttle the refresh
-    let rafId: number | null = null;
-    const throttledRefresh = () => {
-      if (rafId === null) {
-        rafId = requestAnimationFrame(() => {
-          refreshRects();
-          rafId = null;
-        });
-      }
-    };
-
-    window.addEventListener("scroll", throttledRefresh, { passive: true });
-    window.addEventListener("resize", throttledRefresh, { passive: true });
-
-    return () => {
-      window.removeEventListener("scroll", throttledRefresh);
-      window.removeEventListener("resize", throttledRefresh);
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-      }
-    };
-  }, []);
-
-  // ============================================================
   // Context Value
   // ============================================================
-  const value = React.useMemo<DndContextValue>(
+  const internals = React.useMemo<DndInternals>(
     () => ({
-      state,
-      registerDraggable,
-      unregisterDraggable,
-      registerDroppable,
-      unregisterDroppable,
-      startPending,
-      startDrag,
-      updateDrag,
-      setGhostIndicator,
-      setListGhostIndicator,
-      endDrag,
-      cancelDrag,
-      setOverlayContent,
-      overlayContent,
-      getDraggable,
-      getDroppable,
-      getDropTargetAtPoint,
-      getInsertPosition,
+      store,
+      actions: {
+        registerDraggable,
+        unregisterDraggable,
+        registerDroppable,
+        unregisterDroppable,
+        startPending,
+        startDrag,
+        updateDrag,
+        setGhostIndicator,
+        setListGhostIndicator,
+        endDrag,
+        cancelDrag,
+        setOverlayContent,
+        getDraggable,
+        getDroppable,
+        getDropTargetAtPoint,
+        getInsertPosition,
+      },
     }),
     [
-      state,
+      store,
       registerDraggable,
       unregisterDraggable,
       registerDroppable,
@@ -494,7 +507,6 @@ export function DndProvider({
       setListGhostIndicator,
       endDrag,
       cancelDrag,
-      overlayContent,
       getDraggable,
       getDroppable,
       getDropTargetAtPoint,
@@ -503,55 +515,85 @@ export function DndProvider({
   );
 
   return (
-    <DndContext.Provider value={value}>
-      {children}
-      {/* Screen reader instructions for drag and drop */}
-      <div
-        id="dnd-instructions"
-        style={{
-          position: "absolute",
-          width: 1,
-          height: 1,
-          padding: 0,
-          margin: -1,
-          overflow: "hidden",
-          clip: "rect(0, 0, 0, 0)",
-          whiteSpace: "nowrap",
-          border: 0,
-        }}
-      >
-        Press Space or Enter to pick up. Use arrow keys to move. Press Space to drop, Escape to cancel.
-      </div>
-    </DndContext.Provider>
+    <DndInternalsContext.Provider value={internals}>
+      <OverlayContentContext.Provider value={overlayContent}>
+        {children}
+        {/* Screen reader instructions for drag and drop */}
+        <div
+          id="dnd-instructions"
+          style={{
+            position: "absolute",
+            width: 1,
+            height: 1,
+            padding: 0,
+            margin: -1,
+            overflow: "hidden",
+            clip: "rect(0, 0, 0, 0)",
+            whiteSpace: "nowrap",
+            border: 0,
+          }}
+        >
+          Press Space or Enter to pick up. Use arrow keys to move. Press Space to drop, Escape to cancel.
+        </div>
+      </OverlayContentContext.Provider>
+    </DndInternalsContext.Provider>
   );
 }
 
 // ============================================================
 // Hook to access context
 // ============================================================
-export function useDndContext(): DndContextValue {
-  const context = React.useContext(DndContext);
-  if (!context) {
-    throw new Error("useDndContext must be used within a DndProvider");
+function useDndInternals(): DndInternals {
+  const internals = React.useContext(DndInternalsContext);
+  if (!internals) {
+    throw new Error("kanban-dnd hooks must be used within a DndProvider");
   }
-  return context;
+  return internals;
+}
+
+/** Stable drag actions. Never causes a re-render. */
+export function useDndActions(): DndActions {
+  return useDndInternals().actions;
+}
+
+/**
+ * Subscribe to one slice of drag state. The selector must return a primitive or
+ * a reference that is stable between updates.
+ */
+export function useDndSelector<T>(selector: (state: DragState) => T): T {
+  const { store } = useDndInternals();
+  return React.useSyncExternalStore(
+    store.subscribe,
+    () => selector(store.getState()),
+    () => selector(IDLE_STATE)
+  );
+}
+
+const selectState = (state: DragState) => state;
+
+/** Full drag state. Re-renders on every pointer move; prefer useDndSelector. */
+export function useDndContext(): DndContextValue {
+  const { actions } = useDndInternals();
+  const state = useDndSelector(selectState);
+  const overlayContent = React.useContext(OverlayContentContext);
+  return React.useMemo(
+    () => ({ ...actions, state, overlayContent }),
+    [actions, state, overlayContent]
+  );
 }
 
 // ============================================================
 // Hook to check if currently dragging (for conditional rendering)
 // ============================================================
 export function useIsDragging(): boolean {
-  const { state } = useDndContext();
-  return state.status === "dragging";
+  return useDndSelector((state) => state.status === "dragging");
 }
 
 // ============================================================
 // Hook to get the active drag item
 // ============================================================
 export function useActiveDragItem(): DragItem | null {
-  const { state } = useDndContext();
-  if (state.status === "dragging" || state.status === "pending") {
-    return state.item;
-  }
-  return null;
+  return useDndSelector((state) =>
+    state.status === "dragging" || state.status === "pending" ? state.item : null
+  );
 }
