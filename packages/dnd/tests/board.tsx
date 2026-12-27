@@ -26,7 +26,6 @@ function Card({ id, index, listId, x }: { id: string; index: number; listId: str
   return (
     <div
       id={id}
-      data-dnd-id={id}
       data-rect={`${x},${index * 100},100,100`}
       ref={sortable.setNodeRef}
       style={sortable.style}

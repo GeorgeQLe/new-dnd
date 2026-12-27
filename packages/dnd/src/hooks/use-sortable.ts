@@ -27,7 +27,7 @@ interface UseSortableReturn {
   // Draggable state
   isDragging: boolean;
   isPending: boolean;
-  attributes: ReturnType<typeof useDraggable>["attributes"];
+  attributes: ReturnType<typeof useDraggable>["attributes"] & { "data-dnd-id": UniqueId };
   listeners: ReturnType<typeof useDraggable>["listeners"];
   transform: { x: number; y: number } | null;
 
@@ -142,7 +142,8 @@ export function useSortable({
     setHandleRef: draggable.setHandleRef,
     isDragging: draggable.isDragging,
     isPending: draggable.isPending,
-    attributes: draggable.attributes,
+    // Drop positions and FLIP find sortable elements by this attribute
+    attributes: { ...draggable.attributes, "data-dnd-id": id },
     listeners: draggable.listeners,
     transform: draggable.transform,
     isOver,
