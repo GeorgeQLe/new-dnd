@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useDndContext } from "../core/context";
+import { useActiveDragItem, useDndActions, useDndSelector } from "../core/context";
 import type { UniqueId, DropType, DragType, DragItem } from "../core/types";
 
 // ============================================================
@@ -29,12 +29,19 @@ interface UseDroppableReturn {
 export function useDroppable({
   id,
   type,
-  accepts,
+  accepts: acceptsProp,
   disabled = false,
   sortableSelector = "[data-dnd-id]",
 }: UseDroppableConfig): UseDroppableReturn {
-  const { state, registerDroppable, unregisterDroppable } = useDndContext();
+  const { registerDroppable, unregisterDroppable } = useDndActions();
   const nodeRef = React.useRef<HTMLElement | null>(null);
+
+  // Callers normally pass an inline array; keep one identity per content
+  const acceptsKey = acceptsProp.join("|");
+  const accepts = React.useMemo(
+    () => acceptsKey.split("|").filter(Boolean) as DragType[],
+    [acceptsKey]
+  );
 
   // Cache for sortable items to avoid querySelectorAll on every drag move
   const sortableItemsCache = React.useRef<HTMLElement[]>([]);
@@ -62,13 +69,7 @@ export function useDroppable({
     return sortableItemsCache.current;
   }, [sortableSelector]);
 
-  // Get active item from state
-  const activeItem = React.useMemo(() => {
-    if (state.status === "dragging" || state.status === "pending") {
-      return state.item;
-    }
-    return null;
-  }, [state]);
+  const activeItem = useActiveDragItem();
 
   // Can this droppable accept the current drag item?
   const canDrop = React.useMemo(() => {
@@ -77,10 +78,9 @@ export function useDroppable({
   }, [activeItem, accepts, disabled]);
 
   // Is the drag currently over this droppable?
-  const isOver = React.useMemo(() => {
-    if (state.status !== "dragging") return false;
-    return state.over?.id === id && canDrop;
-  }, [state, id, canDrop]);
+  const isOver = useDndSelector(
+    (state) => state.status === "dragging" && state.over?.id === id
+  ) && canDrop;
 
   // Register on mount and when dependencies change
   React.useEffect(() => {
@@ -115,10 +115,8 @@ export function useDroppable({
     }
   }, [id, type, accepts, disabled, registerDroppable, getSortableItems]);
 
-  return {
-    setNodeRef,
-    isOver,
-    canDrop,
-    activeItem,
-  };
+  return React.useMemo(
+    () => ({ setNodeRef, isOver, canDrop, activeItem }),
+    [setNodeRef, isOver, canDrop, activeItem]
+  );
 }

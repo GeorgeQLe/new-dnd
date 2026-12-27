@@ -33,6 +33,17 @@ npm run lint --workspace kanban-dnd
 npm test --workspace kanban-dnd
 ```
 
+## Check the package locally
+
+From the repository root, install the library workspace and run the consumer check.
+
+```sh
+npm ci --workspace kanban-dnd
+npm run test:package --workspace kanban-dnd
+```
+
+The check builds a tarball, installs it offline in a temporary project and runs typed ES module and CommonJS consumers. It uses the workspace's React and TypeScript installations. The fixture and tarball are removed when the check finishes.
+
 ## License
 
 MIT
