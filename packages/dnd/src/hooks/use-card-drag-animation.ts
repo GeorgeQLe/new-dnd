@@ -322,7 +322,7 @@ export function detectCardHoverTarget(
       const region = relativeY < cardMidpoint ? "TOP" : "BOTTOM";
 
       // For same-list, adjust index to account for dragged card
-      let adjustedIndex = i;
+      const adjustedIndex = i;
       if (isSameList && typeof draggedIndex === "number") {
         // The card rects don't include the dragged card (it's hidden/reduced),
         // so indices might need adjustment
@@ -519,7 +519,7 @@ export function useCardDragAnimation({
         timerRef.current = null;
       }
     };
-  }, [rawResult, hoverDelay, enabled]); // stableResult intentionally excluded
+  }, [rawResult, hoverDelay, enabled, stableResult.ghostVisible, stableResult.ghost?.p]);
 
   // Cleanup timer on unmount
   React.useEffect(() => {

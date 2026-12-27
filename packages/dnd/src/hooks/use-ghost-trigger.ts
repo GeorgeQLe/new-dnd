@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useDndContext } from "../core/context";
-import type { Coordinates, DragItem, GhostAxis } from "../core/types";
+import type { Coordinates, GhostAxis } from "../core/types";
 
 interface UseGhostTriggerOptions {
   /** Whether ghost triggering is enabled */
@@ -43,7 +43,6 @@ interface UseGhostTriggerReturn {
 export function useGhostTrigger({
   enabled,
   container,
-  containerId,
   mousePosition,
   isOver,
   canDrop,
@@ -53,7 +52,7 @@ export function useGhostTrigger({
   skipAdjacentPositions,
   itemSelector = "[data-dnd-id]",
 }: UseGhostTriggerOptions): UseGhostTriggerReturn {
-  const { state, setGhostIndicator, setListGhostIndicator } = useDndContext();
+  const { state } = useDndContext();
   const [localGhostState, setLocalGhostState] = React.useState<{
     visible: boolean;
     insertionIndex: number | null;
@@ -67,11 +66,8 @@ export function useGhostTrigger({
   // Determine if we should skip adjacent positions (default: true for horizontal/lists)
   const shouldSkipAdjacent = skipAdjacentPositions ?? axis === "horizontal";
 
-  // Calculate dragged ID outside useMemo for dependency
-  const draggedId = React.useMemo(() =>
-    state.status === "dragging" && "item" in state ? state.item.id : null,
-    [state.status, state.status === "dragging" && "item" in state ? state.item.id : null]
-  );
+  const draggedItem = state.status === "dragging" && "item" in state ? state.item : null;
+  const dragItemType = draggedItem?.type;
 
   // Calculate insertion index based on mouse position - accounting for displaced elements
   const insertionIndex = React.useMemo(() => {
@@ -97,7 +93,7 @@ export function useGhostTrigger({
       const isDisplaced = item.hasAttribute("data-displaced");
 
       let originalStart = isHorizontal ? rect.left : rect.top;
-      let originalSize = isHorizontal ? rect.width : rect.height;
+      const originalSize = isHorizontal ? rect.width : rect.height;
       let displacementOffset = 0;
 
       if (isDisplaced) {
@@ -165,11 +161,8 @@ export function useGhostTrigger({
     return endIndex;
   }, [
     container,
-    mousePosition?.x,
-    mousePosition?.y,
+    mousePosition,
     enabled,
-    containerId,
-    draggedId,
     isOver,
     canDrop,
     axis,
@@ -200,9 +193,6 @@ export function useGhostTrigger({
 
   // Main trigger logic - optimized dependencies to prevent infinite re-renders
   React.useEffect(() => {
-    const isDragging = state.status === "dragging";
-    const dragItemType = isDragging && "item" in state ? state.item.type : null;
-
     // For vertical axis (cards), only trigger for card drags
     // For horizontal axis (lists), only trigger for list drags
     const isValidDragType = axis === "vertical"
@@ -240,12 +230,12 @@ export function useGhostTrigger({
     }
   }, [
     enabled,
-    state.status,
-    state.status === "dragging" && "item" in state ? state.item.type : null,
+    dragItemType,
     isOver,
     canDrop,
     insertionIndex,
     localGhostState.visible,
+    localGhostState.insertionIndex,
     delay,
     clearTimer,
     hideGhost,
