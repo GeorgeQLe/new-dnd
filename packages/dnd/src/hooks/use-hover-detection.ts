@@ -148,13 +148,19 @@ export function useHoverDetection({
     [enabled, getRelativeMousePosition, startTimer]
   );
 
+  // Keep the throttled handler stable while it reads the latest committed hover.
+  const hoverRef = React.useRef(state);
+  React.useLayoutEffect(() => {
+    hoverRef.current = state;
+  }, [state]);
+
   // Throttled mouse move handler with stable dependencies
   const handleMouseMoveThrottled = React.useMemo(
     () => throttle((event: React.MouseEvent) => {
       // Use current state ref to avoid stale closures
       if (!enabled) return;
 
-      const currentState = state;
+      const currentState = hoverRef.current;
       if (!currentState.isHovering || !currentState.initialHoverPosition) return;
 
       const currentMousePos = getRelativeMousePosition(event);

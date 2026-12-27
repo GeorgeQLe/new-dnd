@@ -43,7 +43,6 @@ interface DragState {
 // ============================================================
 export function useListDisplacement({
   listId,
-  listIndex,
   enabled = true,
   listWidth = 320, // Default list width
   disabled = false,
@@ -159,7 +158,6 @@ interface BoardDisplacementReturn {
 
 export function useBoardDisplacement({
   lists,
-  listWidth = 320,
 }: UseBoardDisplacementOptions): BoardDisplacementReturn {
   const [dragState, setDragState] = React.useState<DragState>({
     isDragging: false,

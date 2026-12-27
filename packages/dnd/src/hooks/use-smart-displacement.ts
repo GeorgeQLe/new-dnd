@@ -52,41 +52,6 @@ interface SmartDisplacementOptions {
 // ============================================================
 
 /**
- * Calculate optimal displacement direction for cards (vertical)
- */
-function calculateCardDisplacementDirection(
-  insertionIndex: number,
-  items: ItemPosition[],
-  container: ContainerDimensions,
-  insertionY: number
-): "up" | "down" {
-  const itemsAbove = insertionIndex;
-  const itemsBelow = items.length - insertionIndex;
-  const availableSpaceBelow = container.height - (insertionY - container.top);
-  const availableSpaceAbove = insertionY - container.top;
-
-  // Calculate space needed for displacement
-  const averageItemHeight = items.length > 0 
-    ? items.reduce((sum, item) => sum + item.rect.height, 0) / items.length 
-    : 120;
-
-  const spaceNeededBelow = itemsBelow * (averageItemHeight + 8); // 8px gap
-  const spaceNeededAbove = itemsAbove * (averageItemHeight + 8);
-
-  // Smart direction logic:
-  // 1. If more items below and space available, shift down
-  // 2. If more space above than below, shift up
-  // 3. If dropping near bottom, shift up
-  if (itemsBelow <= itemsAbove || 
-      availableSpaceBelow < spaceNeededBelow ||
-      insertionIndex > items.length * 0.7) {
-    return "up";
-  }
-  
-  return "down";
-}
-
-/**
  * Calculate optimal displacement direction for lists (horizontal)
  */
 function calculateListDisplacementDirection(
@@ -98,7 +63,6 @@ function calculateListDisplacementDirection(
   const itemsLeft = insertionIndex;
   const itemsRight = items.length - insertionIndex;
   const availableSpaceRight = container.width - (insertionX - container.left);
-  const availableSpaceLeft = insertionX - container.left;
 
   // Calculate space needed for displacement
   const averageItemWidth = items.length > 0
@@ -106,7 +70,6 @@ function calculateListDisplacementDirection(
     : 288; // Default list width
 
   const spaceNeededRight = itemsRight * (averageItemWidth + 16); // 16px gap
-  const spaceNeededLeft = itemsLeft * (averageItemWidth + 16);
 
   // Smart direction logic:
   // 1. If more items to right and space available, shift right
@@ -333,6 +296,9 @@ export function useSmartDisplacement({
   }, [
     enabled,
     mousePosition,
+    container,
+    containerId,
+    dragItem,
     containerDimensions,
     items,
     itemType,
@@ -393,7 +359,6 @@ export function applyDisplacement(
     element.style.transition = `transform ${duration}ms ease-out ${staggerDelay}ms, opacity ${duration * 0.6}ms ease-out ${staggerDelay}ms`;
     
     // Temporarily disable off-screen fading to prevent wrong cards becoming transparent
-    const isOffScreen = false; // TODO: Fix off-screen detection logic later
     
     // Ensure all displaced elements maintain full opacity during displacement
     setTimeout(() => {
