@@ -3,8 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useFLIPAnimation, useSingleFLIP } from "../src";
 import { mount, unmountAll } from "./helpers";
 
-const animate = vi.fn(function (this: Element, _keyframes: unknown) {
-  return { finished: new Promise(() => {}), cancel: () => {}, id: this.id };
+const animate = vi.fn(function (this: Element, keyframes: unknown) {
+  return { finished: new Promise(() => {}), cancel: () => {}, id: this.id, keyframes };
 });
 
 beforeEach(() => {
