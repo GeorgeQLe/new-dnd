@@ -12,6 +12,7 @@
     "build": "npm run build --workspace=kanban-dnd",
     "build:app": "npm run build --workspace=example-dnd-app",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present"
   },
   "devDependencies": {
