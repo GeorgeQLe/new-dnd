@@ -15,17 +15,19 @@ it("restarts the preview delay when the pointer moves past the threshold", () =>
     hover = useHoverDetection({ delay: 100, threshold: 5 });
     return <div {...hover.hoverHandlers} />;
   }
-  mount(<Target />);
-  const element = document.createElement("div");
-  const event = (x: number) =>
-    ({ clientX: x, clientY: 0, currentTarget: element }) as React.MouseEvent;
-  act(() => hover.hoverHandlers.onMouseEnter(event(0)));
+  const element = mount(<Target />).firstElementChild!;
+  const send = (type: string, x: number) => {
+    act(() => {
+      element.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x }));
+    });
+  };
+  send("mouseover", 0);
   act(() => vi.advanceTimersByTime(80));
-  act(() => hover.hoverHandlers.onMouseMove(event(25)));
+  send("mousemove", 25);
   act(() => vi.advanceTimersByTime(30));
   expect(hover.shouldShowPreview).toBe(false);
   act(() => vi.advanceTimersByTime(70));
   expect(hover.shouldShowPreview).toBe(true);
-  act(() => hover.hoverHandlers.onMouseLeave());
+  send("mouseout", 25);
   expect(hover.shouldShowPreview).toBe(false);
 });
