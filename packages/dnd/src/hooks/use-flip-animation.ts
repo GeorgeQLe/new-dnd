@@ -164,39 +164,51 @@ export function useSingleFLIP({
   duration = FLIP_ANIMATION_DURATION,
   easing = FLIP_ANIMATION_EASING,
 }: UseSingleFLIPConfig): void {
-  const previousRect = React.useRef<Rect | null>(null);
+  const previous = React.useRef<{
+    element: HTMLElement;
+    rect: Rect;
+    dependency: unknown;
+    animation?: Animation;
+  } | null>(null);
 
-  // Capture position before render
   React.useLayoutEffect(() => {
     const element = elementRef.current;
-    if (element) {
-      previousRect.current = getRect(element);
+    const last = previous.current;
+    if (!element || !last || last.element !== element) {
+      last?.animation?.cancel();
+      previous.current = element ? { element, rect: getRect(element), dependency } : null;
+      return;
     }
-  });
 
-  // Animate after render when dependency changes
-  React.useLayoutEffect(() => {
-    const element = elementRef.current;
-    const prevRect = previousRect.current;
+    if (Object.is(last.dependency, dependency)) {
+      // An unrelated render can move the element. Ignore our own transform.
+      const animation = last.animation;
+      if (!animation || animation.playState === "finished" || animation.playState === "idle") {
+        last.rect = getRect(element);
+      }
+      return;
+    }
 
-    if (!element || !prevRect) return;
-
-    const currentRect = getRect(element);
-    const deltaX = prevRect.left - currentRect.left;
-    const deltaY = prevRect.top - currentRect.top;
-
+    // Measure the destination before starting the animation. Afterwards
+    // getBoundingClientRect includes the backwards translation.
+    last.animation?.cancel();
+    const rect = getRect(element);
+    previous.current = { element, rect, dependency };
+    const deltaX = last.rect.left - rect.left;
+    const deltaY = last.rect.top - rect.top;
     if (Math.abs(deltaX) > 0.5 || Math.abs(deltaY) > 0.5) {
-      element.animate(
+      previous.current.animation = element.animate(
         [
           { transform: `translate(${deltaX}px, ${deltaY}px)` },
           { transform: "translate(0, 0)" },
         ],
-        {
-          duration,
-          easing,
-          fill: "backwards",
-        }
+        { duration, easing, fill: "backwards" }
       );
     }
-  }, [dependency, duration, easing, elementRef]);
+  });
+
+  React.useLayoutEffect(() => () => {
+    previous.current?.animation?.cancel();
+    previous.current = null;
+  }, []);
 }
