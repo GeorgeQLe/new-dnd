@@ -62,6 +62,8 @@ export {
 export {
   DndProvider,
   useDndContext,
+  useDndActions,
+  useDndSelector,
   useIsDragging,
   useActiveDragItem,
 } from "./core/context";

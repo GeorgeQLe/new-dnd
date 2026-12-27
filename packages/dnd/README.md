@@ -193,7 +193,9 @@ function Board({ lists }) {
 | Export | Description |
 |--------|-------------|
 | `DndProvider` | Context provider - wrap your app |
-| `useDndContext` | Access current drag state |
+| `useDndContext` | Access current drag state. Re-renders on every pointer move |
+| `useDndSelector(selector)` | Read one value from the drag state. Re-renders only when that value changes |
+| `useDndActions` | Stable drag actions. Never re-renders |
 | `useIsDragging` | Boolean helper for drag state |
 | `useActiveDragItem` | Get the currently dragged item |
 

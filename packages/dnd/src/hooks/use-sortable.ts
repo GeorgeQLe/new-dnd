@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useDraggable } from "./use-draggable";
 import { useDroppable } from "./use-droppable";
-import { useDndContext } from "../core/context";
+import { useDndSelector } from "../core/context";
 import type { UniqueId, DragType, DropType } from "../core/types";
 import { FLIP_ANIMATION_DURATION, FLIP_ANIMATION_EASING } from "../core/constants";
 
@@ -52,7 +52,6 @@ export function useSortable({
   data = {},
   disabled = false,
 }: UseSortableConfig): UseSortableReturn {
-  const { state } = useDndContext();
   const nodeRef = React.useRef<HTMLElement | null>(null);
 
   // Determine the drop type based on drag type
@@ -79,40 +78,33 @@ export function useSortable({
     disabled,
   });
 
-  // Combine refs
+  // Combine refs. Must stay stable: a new callback ref is detached and
+  // reattached by React on every render.
+  const { setNodeRef: setDraggableRef } = draggable;
+  const { setNodeRef: setDroppableRef } = droppable;
   const setNodeRef = React.useCallback(
     (element: HTMLElement | null) => {
       nodeRef.current = element;
-      draggable.setNodeRef(element);
-      droppable.setNodeRef(element);
+      setDraggableRef(element);
+      setDroppableRef(element);
     },
-    [draggable, droppable]
+    [setDraggableRef, setDroppableRef]
   );
 
   // Is any item of the same type being sorted?
-  const isSorting = React.useMemo(() => {
-    return state.status === "dragging" && state.item.type === type;
-  }, [state, type]);
+  const isSorting = useDndSelector(
+    (state) => state.status === "dragging" && state.item.type === type
+  );
 
-  // Is this specific item the insert target?
-  const isOver = React.useMemo(() => {
-    if (state.status !== "dragging") return false;
-    if (!state.insertPosition) return false;
-
-    // Check if this item's container matches and the index matches
-    return (
-      state.insertPosition.listId === containerId &&
-      state.insertPosition.index === index
-    );
-  }, [state, containerId, index]);
-
-  // Get the insert indicator position
-  const insertPosition = React.useMemo(() => {
-    if (!isOver || state.status !== "dragging" || !state.insertPosition) {
-      return null;
-    }
-    return state.insertPosition.indicator;
-  }, [isOver, state]);
+  // Insert indicator, set only when this item is the insert target
+  const insertPosition = useDndSelector((state) =>
+    state.status === "dragging" &&
+    state.insertPosition?.listId === containerId &&
+    state.insertPosition.index === index
+      ? state.insertPosition.indicator
+      : null
+  );
+  const isOver = insertPosition !== null;
 
   // FLIP transition (applied when not the dragging item but sorting is happening)
   const transition = React.useMemo(() => {

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useDndContext } from "../core/context";
+import { useDndActions, useDndSelector } from "../core/context";
 import type { UniqueId, DragType, Coordinates } from "../core/types";
 import { ACTIVATION_DISTANCE } from "../core/constants";
 
@@ -53,7 +53,6 @@ export function useDraggable({
   disabled = false,
 }: UseDraggableConfig): UseDraggableReturn {
   const {
-    state,
     registerDraggable,
     unregisterDraggable,
     startPending,
@@ -61,7 +60,7 @@ export function useDraggable({
     updateDrag,
     endDrag,
     cancelDrag,
-  } = useDndContext();
+  } = useDndActions();
 
   // reference to the actual DOM element that represents the draggable item
   const nodeRef = React.useRef<HTMLElement | null>(null);
@@ -70,11 +69,23 @@ export function useDraggable({
   const isActiveRef = React.useRef(false);
 
   // Derived state
-  const isDragging = state.status === "dragging" && state.item.id === id;
-  const isPending = state.status === "pending" && state.item.id === id;
+  const isDragging = useDndSelector(
+    (state) => state.status === "dragging" && state.item.id === id
+  );
+  const isPending = useDndSelector(
+    (state) => state.status === "pending" && state.item.id === id
+  );
 
-  // Transform during drag
-  const transform = isDragging ? { x: state.delta.x, y: state.delta.y } : null;
+  // Transform during drag (only the dragged item follows the pointer)
+  const transform = useDndSelector((state) =>
+    state.status === "dragging" && state.item.id === id ? state.delta : null
+  );
+
+  // Handlers read the latest data without being recreated for it
+  const dataRef = React.useRef(data);
+  React.useLayoutEffect(() => {
+    dataRef.current = data;
+  });
 
   // Register on mount and when dependencies change
   React.useEffect(() => {
@@ -127,8 +138,8 @@ export function useDraggable({
         id,
         type,
         data: type === "card"
-          ? { listId: data.listId as UniqueId, index: data.index as number }
-          : { index: data.index as number },
+          ? { listId: dataRef.current.listId as UniqueId, index: dataRef.current.index as number }
+          : { index: dataRef.current.index as number },
       };
 
       startPending(dragItem, origin);
@@ -200,7 +211,7 @@ export function useDraggable({
       document.addEventListener("pointercancel", handlePointerCancel);
       document.addEventListener("keydown", handleKeyDown);
     },
-    [id, type, data, disabled, startPending, startDrag, updateDrag, endDrag, cancelDrag]
+    [id, type, disabled, startPending, startDrag, updateDrag, endDrag, cancelDrag]
   );
 
   // Track keyboard drag position
@@ -237,8 +248,8 @@ export function useDraggable({
             id,
             type,
             data: type === "card"
-              ? { listId: data.listId as UniqueId, index: data.index as number }
-              : { index: data.index as number },
+              ? { listId: dataRef.current.listId as UniqueId, index: dataRef.current.index as number }
+              : { index: dataRef.current.index as number },
           };
 
           startPending(dragItem, center);
@@ -286,7 +297,7 @@ export function useDraggable({
         keyboardPositionRef.current = null;
       }
     },
-    [id, type, data, disabled, isDragging, isPending, startPending, startDrag, updateDrag, endDrag, cancelDrag]
+    [id, type, disabled, isDragging, isPending, startPending, startDrag, updateDrag, endDrag, cancelDrag]
   );
 
   // Ref setters
