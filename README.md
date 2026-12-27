@@ -1,71 +1,19 @@
 # kanban-dnd
 
-A custom drag-and-drop library for React with ghost indicators, FLIP animations, and Kanban board support.
+A custom drag-and-drop library for React Kanban boards, with ghost indicators and FLIP animations.
 
 ## Packages
 
 - **`packages/dnd`** - The core drag-and-drop library
 - **`example-dnd-app`** - Next.js example application demonstrating the library
 
-## Features
-
-- 🎯 **Ghost Indicators** - Visual drop zones with configurable delays
-- 🔄 **FLIP Animations** - Smooth reorder animations
-- 📱 **Pointer & Keyboard Sensors** - Full accessibility support
-- 🎨 **Customizable** - Bring your own styles
-- ⚡ **Performant** - RAF throttling, cached rects, minimal re-renders
-- 📦 **Tree-shakeable** - Only import what you need
-
-## Quick Start
-
-### Installation
+## Using the library
 
 ```bash
 npm install kanban-dnd
 ```
 
-### Basic Usage
-
-```tsx
-import {
-  DndProvider,
-  useSortable,
-  useDroppable
-} from 'kanban-dnd';
-
-function App() {
-  const handleDragEnd = (item, target, position) => {
-    // Handle reorder logic
-  };
-
-  return (
-    <DndProvider onDragEnd={handleDragEnd}>
-      <Board />
-    </DndProvider>
-  );
-}
-
-function Card({ card, index, listId }) {
-  const sortable = useSortable({
-    id: card.id,
-    type: 'card',
-    index,
-    containerId: listId,
-    data: card,
-  });
-
-  return (
-    <div
-      ref={sortable.setNodeRef}
-      style={sortable.style}
-      {...sortable.attributes}
-      {...sortable.listeners}
-    >
-      {card.title}
-    </div>
-  );
-}
-```
+The [package README](packages/dnd/README.md) has a complete quick start, the current limits and the API reference.
 
 ## Development
 
@@ -79,32 +27,11 @@ npm run dev
 # Build the library
 npm run build
 
-# Type check
-npm run typecheck
+# Check the library
+npm run typecheck --workspace kanban-dnd
+npm run lint --workspace kanban-dnd
+npm test --workspace kanban-dnd
 ```
-
-## API Reference
-
-### Hooks
-
-- `useDraggable` - Make an element draggable
-- `useDroppable` - Make an element a drop target
-- `useSortable` - Combined draggable + droppable for sortable lists
-- `useListDragAnimation` - List drag animations with ghost indicators
-- `useCardDragAnimation` - Card drag animations with ghost indicators
-- `useFLIPAnimation` - Smooth reorder animations
-- `useDragOverlay` - Floating drag preview
-
-### Context
-
-- `DndProvider` - Wrap your app to enable drag-and-drop
-- `useDndContext` - Access drag state
-
-### Utilities
-
-- `reorder` - Reorder array items
-- `moveBetweenLists` - Move items between lists
-- `calculateNewIndex` - Convert gap position to insertion index
 
 ## License
 
