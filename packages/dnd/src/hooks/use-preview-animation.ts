@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { TransformBuilder, scheduleUpdate } from "../utils/performance";
+import { TransformBuilder } from "../utils/performance";
 
 // ============================================================
 // Types

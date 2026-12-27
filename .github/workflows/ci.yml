@@ -1,0 +1,21 @@
+name: ci
+on:
+  push:
+    branches: [master]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  library:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --workspace kanban-dnd
+      - run: npm run typecheck --workspace kanban-dnd
+      - run: npm run lint --workspace kanban-dnd
+      - run: npm test --workspace kanban-dnd
+      - run: npm run build --workspace kanban-dnd
